@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Placar de Campeonato</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Rajdhani:wght@500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="campo-bg" aria-hidden="true"></div>
+
+  <header class="cabecalho">
+    <div class="cabecalho-conteudo">
+      <p class="eyebrow">RODADA EM ANDAMENTO</p>
+      <h1>Placar de Campeonato</h1>
+      <p class="subtitulo">Cadastre times, registre os resultados das partidas e acompanhe a tabela de classificação se atualizar a cada apito final.</p>
+    </div>
+    <div class="placar-mock" aria-hidden="true">
+      <span id="statJogos">0</span>
+      <small>partidas</small>
+    </div>
+  </header>
+
+  <main class="conteudo">
+
+    <section class="painel" id="painel-times">
+      <div class="painel-titulo">
+        <span class="numero">Súmula 01</span>
+        <h2>Elenco de Times</h2>
+      </div>
+
+      <form id="formTime" class="form-grid" autocomplete="off">
+        <div class="campo">
+          <label for="nomeTime">Nome do time</label>
+          <input type="text" id="nomeTime" placeholder="Ex.: IFRN FC" maxlength="30">
+        </div>
+
+        <div class="campo campo-sigla">
+          <label for="siglaTime">Sigla</label>
+          <input type="text" id="siglaTime" placeholder="IFRN" maxlength="3">
+        </div>
+
+        <div class="campo campo-cor">
+          <label for="corTime">Cor</label>
+          <input type="color" id="corTime" value="#1e8e5a">
+        </div>
+
+        <div class="campo campo-escudo">
+          <label for="escudoTime">Escudo (opcional)</label>
+          <input type="file" id="escudoTime" accept="image/*">
+        </div>
+        <br>
+        <button type="submit" class="botao botao-primario">Cadastrar Time</button>
+      </form>
+
+      <p class="mensagem" id="msgTime" role="alert"></p>
+
+      <div class="times-grid" id="listaTimes">
+
+      </div>
+    </section>
+
+    <section class="painel" id="painel-partidas">
+      <div class="painel-titulo">
+        <span class="numero">Súmula 02</span>
+        <h2>Registrar Partida</h2>
+      </div>
+
+      <form id="formPartida" class="form-grid form-partida" autocomplete="off">
+        <div class="campo">
+          <label for="mandante">Time Mandante</label>
+          <select id="mandante"></select>
+        </div>
+
+        <div class="campo campo-placar">
+          <label for="golsMandante">Gols</label>
+          <input type="number" id="golsMandante" min="0" placeholder="0">
+        </div>
+
+        <span class="vs">×</span>
+
+        <div class="campo campo-placar">
+          <label for="golsVisitante">Gols</label>
+          <input type="number" id="golsVisitante" min="0" placeholder="0">
+        </div>
+
+        <div class="campo">
+          <label for="visitante">Time Visitante</label>
+          <select id="visitante"></select>
+        </div>
+
+        <button type="submit" class="botao botao-primario botao-full">Registrar Partida</button>
+      </form>
+
+      <p class="mensagem" id="msgPartida" role="alert"></p>
+    </section>
+
+    <section class="painel" id="painel-historico">
+      <div class="painel-titulo">
+        <span class="numero">Súmula 03</span>
+        <h2>Histórico de Partidas</h2>
+      </div>
+
+      <ul class="historico-lista" id="listaHistorico">
+        <!-- itens de histórico inseridos via JS -->
+      </ul>
+      <p class="vazio" id="historicoVazio">Nenhuma partida registrada ainda.</p>
+    </section>
+
+    <section class="painel" id="painel-classificacao">
+      <div class="painel-titulo">
+        <span class="numero">Súmula 04</span>
+        <h2>Tabela de Classificação</h2>
+      </div>
+
+      <input type="search" id="buscaTime" class="busca" placeholder="🔍 Buscar time na tabela...">
+
+      <div class="tabela-wrapper">
+        <table class="tabela-classificacao">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th class="alinhar-esquerda">Time</th>
+              <th>J</th>
+              <th>V</th>
+              <th>E</th>
+              <th>D</th>
+              <th>GP</th>
+              <th>GC</th>
+              <th>SG</th>
+              <th>PTS</th>
+            </tr>
+          </thead>
+          <tbody id="corpoTabela">
+
+          </tbody>
+        </table>
+      </div>
+
+      <div class="estatisticas-gerais" id="estatisticasGerais">
+
+      </div>
+    </section>
+
+    <div class="acoes-finais">
+      <button id="btnLimpar" class="botao botao-perigo">Limpar Campeonato</button>
+    </div>
+
+  </main>
+
+  <footer class="rodape">
+    <p>Sistema de Gerenciamento de Campeonato — dados salvos automaticamente no seu navegador.</p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
