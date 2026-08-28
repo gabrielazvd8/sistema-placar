@@ -1,6 +1,11 @@
-// Criando arrays para armazenar os times e partidas
-let times = []; 
-let partidas = [];  
+// ===== Configuração da API (MockAPI) =====
+const API_BASE = "https://6a7f09ee3183f5fd884ac388.mockapi.io";
+const ENDPOINT_TIMES = `${API_BASE}/times`;
+const ENDPOINT_PARTIDAS = `${API_BASE}/Partidas`;
+
+// Arrays em memória, sincronizados com a API a cada operação
+let times = [];
+let partidas = [];
 
 // Selecionando elementos do DOM
 const formTime = document.getElementById("formTime");
@@ -28,7 +33,65 @@ const statJogosHeader = document.getElementById("statJogos");
 
 const btnLimpar = document.getElementById("btnLimpar");
 
-//Funções que auxiliam na exibição de mensagens, geração de IDs, leitura de imagens e cadastro de times e partidas
+// ===== Funções genéricas de acesso à API (GET, GET por id, POST, PUT, DELETE) =====
+async function apiListar(endpoint) {
+  const resposta = await fetch(endpoint);
+  if (!resposta.ok) throw new Error(`Erro ao buscar dados (${resposta.status})`);
+  return resposta.json();
+}
+
+async function apiBuscarPorId(endpoint, id) {
+  const resposta = await fetch(`${endpoint}/${id}`);
+  if (!resposta.ok) throw new Error(`Registro não encontrado (${resposta.status})`);
+  return resposta.json();
+}
+
+async function apiCriar(endpoint, dados) {
+  const resposta = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(dados),
+  });
+  if (!resposta.ok) throw new Error(`Erro ao criar registro (${resposta.status})`);
+  return resposta.json();
+}
+
+async function apiAtualizar(endpoint, id, dados) {
+  const resposta = await fetch(`${endpoint}/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(dados),
+  });
+  if (!resposta.ok) throw new Error(`Erro ao atualizar registro (${resposta.status})`);
+  return resposta.json();
+}
+
+async function apiExcluir(endpoint, id) {
+  const resposta = await fetch(`${endpoint}/${id}`, { method: "DELETE" });
+  if (!resposta.ok) throw new Error(`Erro ao excluir registro (${resposta.status})`);
+  return resposta.json();
+}
+
+// Recarrega os arrays locais a partir da API
+async function carregarTimes() {
+  try {
+    times = await apiListar(ENDPOINT_TIMES);
+  } catch (erro) {
+    exibirMensagem(msgTime, "Não foi possível carregar os times do servidor.", "erro");
+    times = [];
+  }
+}
+
+async function carregarPartidas() {
+  try {
+    partidas = await apiListar(ENDPOINT_PARTIDAS);
+  } catch (erro) {
+    exibirMensagem(msgPartida, "Não foi possível carregar as partidas do servidor.", "erro");
+    partidas = [];
+  }
+}
+
+// ===== Funções auxiliares =====
 function exibirMensagem(elemento, texto, tipo = "erro") {
   elemento.textContent = texto;
   elemento.className = `mensagem ${tipo}`;
@@ -39,11 +102,6 @@ function exibirMensagem(elemento, texto, tipo = "erro") {
       elemento.className = "mensagem";
     }, 4000);
   }
-}
-
-// Gera um ID único baseado no timestamp atual e um número aleatório gerado com auxilio de IA para garantir o aprendizado de padrões de geração de IDs únicos.
-function gerarId() {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function lerImagemComoBase64(arquivo) {
@@ -59,7 +117,7 @@ function lerImagemComoBase64(arquivo) {
   });
 }
 
-// Função para cadastrar um novo time, validando os campos e verificando duplicidade de nome e sigla
+// ===== Times: POST (cadastrar) =====
 async function cadastrarTime(evento) {
   evento.preventDefault();
 
@@ -94,7 +152,6 @@ async function cadastrarTime(evento) {
   }
 
   const novoTime = {
-    id: gerarId(),
     nome,
     sigla,
     cor,
@@ -109,18 +166,62 @@ async function cadastrarTime(evento) {
     pontos: 0,
   };
 
-  times.push(novoTime);
+  try {
+    await apiCriar(ENDPOINT_TIMES, novoTime);
 
-  formTime.reset();
-  corTimeInput.value = "#1e8e5a"; 
-  exibirMensagem(msgTime, `Time "${nome}" cadastrado com sucesso!`, "sucesso");
+    formTime.reset();
+    corTimeInput.value = "#1e8e5a";
+    exibirMensagem(msgTime, `Time "${nome}" cadastrado com sucesso!`, "sucesso");
 
-  listarTimes();
-  atualizarSelects();
-  renderizarTabela();
+    await carregarTimes();
+    listarTimes();
+    atualizarSelects();
+    recalcularClassificacao();
+  } catch (erro) {
+    exibirMensagem(msgTime, "Erro ao cadastrar o time no servidor.", "erro");
+  }
 }
 
-// Função para listar os times cadastrados, exibindo o escudo ou a sigla 
+// ===== Times: GET por id + PUT (editar cor) =====
+async function editarTime(id) {
+  try {
+    const time = await apiBuscarPorId(ENDPOINT_TIMES, id);
+    const novaCor = prompt(`Nova cor para "${time.nome}" (ex: #1e8e5a):`, time.cor);
+    if (!novaCor) return;
+
+    await apiAtualizar(ENDPOINT_TIMES, id, { ...time, cor: novaCor });
+
+    exibirMensagem(msgTime, `Cor de "${time.nome}" atualizada.`, "sucesso");
+    await carregarTimes();
+    listarTimes();
+    atualizarSelects();
+    recalcularClassificacao();
+  } catch (erro) {
+    exibirMensagem(msgTime, "Erro ao atualizar o time.", "erro");
+  }
+}
+
+// ===== Times: DELETE =====
+async function excluirTime(id) {
+  const confirmou = confirm(
+    "Excluir este time pode deixar partidas do histórico com dados incompletos. Deseja continuar?"
+  );
+  if (!confirmou) return;
+
+  try {
+    await apiExcluir(ENDPOINT_TIMES, id);
+
+    exibirMensagem(msgTime, "Time excluído.", "sucesso");
+    await carregarTimes();
+    listarTimes();
+    atualizarSelects();
+    recalcularClassificacao();
+  } catch (erro) {
+    exibirMensagem(msgTime, "Erro ao excluir o time.", "erro");
+  }
+}
+
+// ===== Times: renderização (GET já carregado em `times`) =====
 function listarTimes() {
   listaTimes.innerHTML = "";
 
@@ -139,13 +240,23 @@ function listarTimes() {
         <strong>${time.nome}</strong>
         <span>${time.sigla}</span>
       </div>
+      <div class="acoes-time">
+        <button type="button" class="botao-editar-time" data-id="${time.id}">Editar cor</button>
+        <button type="button" class="botao-excluir-time" data-id="${time.id}">Excluir</button>
+      </div>
     `;
 
     listaTimes.appendChild(card);
   });
+
+  listaTimes.querySelectorAll(".botao-editar-time").forEach((botao) => {
+    botao.addEventListener("click", () => editarTime(botao.dataset.id));
+  });
+  listaTimes.querySelectorAll(".botao-excluir-time").forEach((botao) => {
+    botao.addEventListener("click", () => excluirTime(botao.dataset.id));
+  });
 }
 
-// Função para atualizar os selects de mandante e visitante com os times cadastrados
 function atualizarSelects() {
   const opcaoPadrao = '<option value="">Selecione um time</option>';
 
@@ -157,8 +268,8 @@ function atualizarSelects() {
   selectVisitante.innerHTML = opcaoPadrao + opcoes;
 }
 
-// Função para registrar uma partida, validando os campos e atualizando a classificação
-function registrarPartida(evento) {
+// ===== Partidas: POST (registrar) =====
+async function registrarPartida(evento) {
   evento.preventDefault();
 
   const idMandante = selectMandante.value;
@@ -199,7 +310,6 @@ function registrarPartida(evento) {
   const visitante = times.find((t) => t.id === idVisitante);
 
   const novaPartida = {
-    id: gerarId(),
     idMandante,
     idVisitante,
     nomeMandante: mandante.nome,
@@ -209,20 +319,82 @@ function registrarPartida(evento) {
     data: new Date().toISOString(),
   };
 
-  partidas.push(novaPartida);
+  try {
+    await apiCriar(ENDPOINT_PARTIDAS, novaPartida);
 
-  formPartida.reset();
-  exibirMensagem(
-    msgPartida,
-    `Partida registrada: ${mandante.nome} ${numGolsMandante} x ${numGolsVisitante} ${visitante.nome}`,
-    "sucesso"
-  );
+    formPartida.reset();
+    exibirMensagem(
+      msgPartida,
+      `Partida registrada: ${mandante.nome} ${numGolsMandante} x ${numGolsVisitante} ${visitante.nome}`,
+      "sucesso"
+    );
 
-  recalcularClassificacao();
-  renderizarHistorico();
+    await carregarPartidas();
+    recalcularClassificacao();
+    renderizarHistorico();
+  } catch (erro) {
+    exibirMensagem(msgPartida, "Erro ao registrar a partida no servidor.", "erro");
+  }
 }
 
-// Função para zerar as estatísticas de todos os times antes de recalcular a classificação
+// ===== Partidas: GET por id + PUT (editar placar) =====
+async function editarPartida(id) {
+  try {
+    const partida = await apiBuscarPorId(ENDPOINT_PARTIDAS, id);
+
+    const novoGolsMandante = prompt(`Novo placar de ${partida.nomeMandante}:`, partida.golsMandante);
+    if (novoGolsMandante === null) return;
+
+    const novoGolsVisitante = prompt(`Novo placar de ${partida.nomeVisitante}:`, partida.golsVisitante);
+    if (novoGolsVisitante === null) return;
+
+    const numMandante = Number(novoGolsMandante);
+    const numVisitante = Number(novoGolsVisitante);
+
+    const golsInvalidos =
+      !Number.isInteger(numMandante) ||
+      !Number.isInteger(numVisitante) ||
+      numMandante < 0 ||
+      numVisitante < 0;
+
+    if (golsInvalidos) {
+      exibirMensagem(msgPartida, "Os gols devem ser números inteiros e não negativos.", "erro");
+      return;
+    }
+
+    await apiAtualizar(ENDPOINT_PARTIDAS, id, {
+      ...partida,
+      golsMandante: numMandante,
+      golsVisitante: numVisitante,
+    });
+
+    exibirMensagem(msgPartida, "Placar atualizado.", "sucesso");
+    await carregarPartidas();
+    recalcularClassificacao();
+    renderizarHistorico();
+  } catch (erro) {
+    exibirMensagem(msgPartida, "Erro ao atualizar a partida.", "erro");
+  }
+}
+
+// ===== Partidas: DELETE =====
+async function excluirPartida(idPartida) {
+  const confirmou = confirm("Tem certeza que deseja excluir esta partida? A classificação será recalculada.");
+  if (!confirmou) return;
+
+  try {
+    await apiExcluir(ENDPOINT_PARTIDAS, idPartida);
+
+    exibirMensagem(msgPartida, "Partida excluída.", "sucesso");
+    await carregarPartidas();
+    recalcularClassificacao();
+    renderizarHistorico();
+  } catch (erro) {
+    exibirMensagem(msgPartida, "Erro ao excluir a partida.", "erro");
+  }
+}
+
+// ===== Classificação (derivada localmente a partir de times + partidas já carregados) =====
 function zerarEstatisticas() {
   times.forEach((time) => {
     time.jogos = 0;
@@ -236,12 +408,11 @@ function zerarEstatisticas() {
   });
 }
 
-// Função para atualizar as estatísticas de um time com base em uma partida
 function atualizarEstatisticas(partida) {
   const mandante = times.find((t) => t.id === partida.idMandante);
   const visitante = times.find((t) => t.id === partida.idVisitante);
 
-  if (!mandante || !visitante) return; 
+  if (!mandante || !visitante) return;
 
   mandante.jogos++;
   visitante.jogos++;
@@ -271,14 +442,12 @@ function atualizarEstatisticas(partida) {
   visitante.saldo = visitante.golsPro - visitante.golsContra;
 }
 
-// Função para recalcular a classificação geral com base nas partidas registradas
 function recalcularClassificacao() {
   zerarEstatisticas();
   partidas.forEach(atualizarEstatisticas);
   renderizarTabela();
 }
 
-// Função para ordenar a tabela de classificação com base nos critérios de pontos, saldo, gols pró e nome
 function ordenarTabela(listaTimesParaOrdenar) {
   return [...listaTimesParaOrdenar].sort((a, b) => {
     if (b.pontos !== a.pontos) return b.pontos - a.pontos;
@@ -288,7 +457,6 @@ function ordenarTabela(listaTimesParaOrdenar) {
   });
 }
 
-// Função para renderizar a tabela de classificação, aplicando filtros de busca e exibindo estatísticas gerais
 function renderizarTabela() {
   const termoBusca = buscaTimeInput.value.trim().toLowerCase();
 
@@ -306,7 +474,6 @@ function renderizarTabela() {
   }
 
   timesFiltrados.forEach((time) => {
-
     const posicao = timesOrdenados.findIndex((t) => t.id === time.id) + 1;
     const linha = document.createElement("tr");
 
@@ -346,7 +513,6 @@ function renderizarTabela() {
   renderizarEstatisticasGerais();
 }
 
-// Função para renderizar as estatísticas gerais do campeonato, incluindo total de partidas, gols e média de gols por partida
 function renderizarEstatisticasGerais() {
   const totalPartidas = partidas.length;
   const totalGols = partidas.reduce(
@@ -377,7 +543,7 @@ function renderizarEstatisticasGerais() {
   `;
 }
 
-// Função para renderizar o histórico de partidas, exibindo a data e permitindo exclusão de partidas
+// ===== Histórico (com editar e excluir) =====
 function renderizarHistorico() {
   listaHistorico.innerHTML = "";
 
@@ -411,44 +577,45 @@ function renderizarHistorico() {
         ${partida.nomeVisitante}
         <small style="opacity:0.5; margin-left:8px;">${dataFormatada}</small>
       </span>
-      <button class="botao-excluir" data-id="${partida.id}">Excluir</button>
+      <span class="acoes-partida">
+        <button type="button" class="botao-editar" data-id="${partida.id}">Editar placar</button>
+        <button type="button" class="botao-excluir" data-id="${partida.id}">Excluir</button>
+      </span>
     `;
 
     listaHistorico.appendChild(item);
   });
 
+  listaHistorico.querySelectorAll(".botao-editar").forEach((botao) => {
+    botao.addEventListener("click", () => editarPartida(botao.dataset.id));
+  });
   listaHistorico.querySelectorAll(".botao-excluir").forEach((botao) => {
     botao.addEventListener("click", () => excluirPartida(botao.dataset.id));
   });
 }
 
-// Função para excluir uma partida, confirmando a ação e recalculando a classificação
-function excluirPartida(idPartida) {
-  const confirmou = confirm("Tem certeza que deseja excluir esta partida? A classificação será recalculada.");
-  if (!confirmou) return;
-
-  partidas = partidas.filter((p) => p.id !== idPartida);
-
-  recalcularClassificacao();
-  renderizarHistorico();
-}
-
-// Função para limpar o campeonato, apagando todos os times e partidas cadastrados, com confirmação do usuário
-function limparCampeonato() {
+// ===== Limpar campeonato (DELETE em lote nos dois recursos) =====
+async function limparCampeonato() {
   const confirmou = confirm(
-    "Esta ação vai apagar TODOS os times e partidas cadastrados. Deseja continuar?"
+    "Esta ação vai apagar TODOS os times e partidas cadastrados no servidor. Deseja continuar?"
   );
   if (!confirmou) return;
 
-  times = [];
-  partidas = [];
+  try {
+    await Promise.all(partidas.map((p) => apiExcluir(ENDPOINT_PARTIDAS, p.id)));
+    await Promise.all(times.map((t) => apiExcluir(ENDPOINT_TIMES, t.id)));
 
-  listarTimes();
-  atualizarSelects();
-  renderizarTabela();
-  renderizarHistorico();
+    await carregarTimes();
+    await carregarPartidas();
+    listarTimes();
+    atualizarSelects();
+    recalcularClassificacao();
+    renderizarHistorico();
 
-  exibirMensagem(msgTime, "Campeonato reiniciado com sucesso.", "sucesso");
+    exibirMensagem(msgTime, "Campeonato reiniciado com sucesso.", "sucesso");
+  } catch (erro) {
+    exibirMensagem(msgTime, "Erro ao limpar o campeonato no servidor.", "erro");
+  }
 }
 
 formTime.addEventListener("submit", cadastrarTime);
@@ -461,11 +628,14 @@ siglaTimeInput.addEventListener("input", () => {
   siglaTimeInput.value = siglaTimeInput.value.toUpperCase();
 });
 
-// Função de inicialização que lista os times, atualiza os selects e renderiza a tabela e o histórico
-function iniciar() {
+// ===== Inicialização: GET dos dois recursos, depois renderiza tudo =====
+async function iniciar() {
+  await carregarTimes();
+  await carregarPartidas();
+
   listarTimes();
   atualizarSelects();
-  renderizarTabela();
+  recalcularClassificacao();
   renderizarHistorico();
 }
 
